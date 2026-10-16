@@ -51,3 +51,20 @@ Before each main-session prompt, asks TypeSafe Jev which of the skills listed in
 - Threshold 50%, at most 3 skills. Skipped for slash commands, prompts that already reference `skill://` or `/skill:`, and subagents.
 - 5 s timeout; any error adds no hint. Decisions are logged at debug level (`jev-skill-hint: judged`) in `~/.omp/logs/`.
 - Calls `POST {baseUrl}/v1/systemone` directly with model `jev-latest`; omp's extension API has no judge accessor.
+
+### next-steps
+
+Port of Claude Code's [next-steps plugin](https://github.com/anthropics/claude-plugins-community/pull/2397). After each agent run, suggests up to three next prompts above the editor:
+
+```
+next:
+  1: run the tests you just wrote
+  2: do the same for the settings page
+  3: /skill:systematic-debugging the flaky retry test
+  0: dismiss
+```
+
+- With an empty editor, `1`/`2`/`3` write that prompt into the editor as a draft; edit it and press Enter yourself. `0` dismisses. Nothing is submitted automatically.
+- Suggestions come from a `ctx.runEphemeralTurn` side turn on the current model (same mechanism as `/btw`): full conversation context, reuses the prompt cache, never written to history. Costs roughly one short reply per run.
+- Skipped after answers shorter than 80 characters, after aborted/errored runs, in subagents, and outside the TUI.
+- The suggester is given the session's slash commands and `/skill:<name>` entries; a suggestion naming a command the session lacks is dropped. Suggestion text is stripped of escape/control/invisible characters before display.
