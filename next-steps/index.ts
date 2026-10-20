@@ -13,6 +13,7 @@
  * which reuses the session's context and prompt-cache lineage and never enters history.
  */
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
+import { nextStage, readFlowState, STAGES } from "../matt-flow/stages.ts";
 
 const WIDGET_KEY = "next-steps";
 const MAX_SUGGESTIONS = 3;
@@ -51,7 +52,10 @@ function clean(text: string, max: number): string {
 	return points.length > max ? `${points.slice(0, max - 1).join("")}…` : safe;
 }
 
-/** Runnable `/name` commands: extension/prompt commands plus `/skill:<name>` for each listed skill. */
+/**
+ * Runnable `/name` commands: extension/prompt commands, `/skill:<name>` for each listed skill, and the
+ * Matt flow skills, which are user-invoked and so absent from the system prompt's skill list.
+ */
 function collectCommands(pi: ExtensionAPI, ctx: ExtensionContext): Map<string, string> {
 	const commands = new Map<string, string>();
 	for (const command of pi.getCommands() as unknown as Array<{ name?: unknown; description?: unknown }>) {
@@ -63,10 +67,24 @@ function collectCommands(pi: ExtensionAPI, ctx: ExtensionContext): Map<string, s
 		const match = /^- ([^:\s]+):\s*(.*)$/.exec(line.trim());
 		if (match) commands.set(`skill:${match[1]}`, match[2]);
 	}
+	for (const stage of STAGES) {
+		if (!commands.has(`skill:${stage.skill}`)) commands.set(`skill:${stage.skill}`, `Matt flow stage: ${stage.label}`);
+	}
 	return commands;
 }
 
-function suggesterPrompt(commands: Map<string, string>): string {
+/** One line naming the Matt flow's next stage, or "" when the session is not in the flow. */
+function flowHint(ctx: ExtensionContext): string {
+	const { stage } = readFlowState(ctx);
+	const next = stage === undefined ? undefined : nextStage(stage);
+	if (!next) return "";
+	return (
+		`This session follows a staged workflow; the last finished stage is "${stage}". When that stage's work is done, ` +
+		`the next stage is "/skill:${next.skill}" (${next.label}): make it one of the suggestions.\n\n`
+	);
+}
+
+function suggesterPrompt(commands: Map<string, string>, hint: string): string {
 	const lines: string[] = [];
 	let used = 0;
 	for (const [name, description] of commands) {
@@ -82,6 +100,7 @@ function suggesterPrompt(commands: Map<string, string>): string {
 		"(run the tests, commit, fix the thing you flagged, do the same for X) over generic ones. Write each prompt in " +
 		"the language the user has been writing in. If the conversation is clearly finished or nothing useful comes to " +
 		"mind, return an empty list.\n\n" +
+		hint +
 		(lines.length === 0
 			? ""
 			: "The user runs a command by starting a prompt with its name. When one is the natural next step, write the " +
@@ -199,7 +218,7 @@ export default function nextSteps(pi: ExtensionAPI): void {
 			try {
 				const commands = collectCommands(pi, ctx);
 				// Tools stay in the catalog to keep the prompt-cache prefix; any tool call is discarded.
-				const { replyText } = await runEphemeralTurn({ promptText: suggesterPrompt(commands) });
+				const { replyText } = await runEphemeralTurn({ promptText: suggesterPrompt(commands, flowHint(ctx)) });
 				items = parseSuggestions(replyText, commands);
 			} catch (error) {
 				pi.logger.debug("next-steps: suggester failed", { error: String(error) });

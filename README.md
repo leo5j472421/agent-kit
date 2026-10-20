@@ -68,3 +68,17 @@ next:
 - Suggestions come from a `ctx.runEphemeralTurn` side turn on the current model (same mechanism as `/btw`): full conversation context, reuses the prompt cache, never written to history. Costs roughly one short reply per run.
 - Skipped after answers shorter than 80 characters, after aborted/errored runs, in subagents, and outside the TUI.
 - The suggester is given the session's slash commands and `/skill:<name>` entries; a suggestion naming a command the session lacks is dropped. Suggestion text is stripped of escape/control/invisible characters before display.
+- When the session is in the matt-flow workflow, the suggester is told the next stage and offered the flow's `/skill:` commands (they are user-invoked, so omp does not list them in the system prompt).
+
+### matt-flow
+
+Drives the [mattpocock/skills](https://github.com/mattpocock/skills) workflow. Needs the plugin: `omp plugin marketplace add mattpocock/skills && omp plugin install mattpocock-skills@mattpocock`.
+
+```
+grill-with-docs → to-spec → to-tickets → implement-spec → pr → retro
+```
+
+- `/flow` lists the stages (`✓` done, `→` next) and drafts the chosen `/skill:<name>` command in the editor. `/flow <stage|skill> [args]` drafts it directly, e.g. `/flow build #87`. Nothing is submitted.
+- The stage advances when you submit a prompt containing one of the flow's `/skill:` commands (`implement`/`code-review` count as build, `grill-me` as grill) and when a `gh pr create` succeeds. It shows below the status line as `flow: 拆 tickets ✓ → /skill:implement-spec` and is stored in the session, so it survives resume and branching.
+- PR gate (main session and subagents): a `gh pr create` / `glab mr create` whose `--body` or `--body-file` lacks `## Evidence` and `## Merge Danger` is blocked and the agent is told to rewrite it with `skill://pr`. `--fill` and stdin bodies (`-F -`) without those headings in the command are blocked too.
+- Suggests `/skill:retro` once per session, after a PR is opened or after 80 tool calls. It never runs retro itself: Matt's rule is that retro proposals need human review.
