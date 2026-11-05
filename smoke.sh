@@ -64,7 +64,26 @@ fi
 fake=$(mktemp -d)
 mkdir "$fake/bin" "$fake/kube"
 printf '#!/bin/sh\nprintf "KUBECONFIG=%%s ARGS=%%s\\n" "$KUBECONFIG" "$*"\n' >"$fake/bin/k9s"
-chmod +x "$fake/bin/k9s"
+# Fake kubectl: can-i answer and kubeconfig fields come from FAKE_* env.
+cat >"$fake/bin/kubectl" <<'EOF'
+#!/bin/sh
+case "$*" in
+  "auth can-i list namespaces"*) echo "${FAKE_CANI:-yes}"; [ "${FAKE_CANI:-yes}" = yes ] ;;
+  *cluster.server*) echo "${FAKE_SERVER:-}" ;;
+  *user.token*) echo fake-token ;;
+  *) echo ;;
+esac
+EOF
+# Fake curl: records its URL args, swallows the stdin config, answers FAKE_NS_JSON.
+cat >"$fake/bin/curl" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" >"$FAKE_CURL_LOG"
+cat >/dev/null
+[ -n "${FAKE_NS_JSON:-}" ] || exit 22
+printf '%s' "$FAKE_NS_JSON"
+EOF
+chmod +x "$fake/bin/k9s" "$fake/bin/kubectl" "$fake/bin/curl"
+export FAKE_CURL_LOG="$fake/curl.log"
 printf 'current-context: gke-prod\n' >"$fake/kube/config"
 printf 'current-context: rke-a\n' >"$fake/kube/a.yaml"
 printf 'current-context: rke-b\n' >"$fake/kube/b.yaml"
@@ -97,10 +116,32 @@ fi
 
 rm "$fake/kube/a.yaml" "$fake/kube/b.yaml"
 out=$(PATH="$fake/bin:$PATH" HERDR_K8S_KUBE_DIR="$fake/kube" /bin/sh "$repo/k9s.sh" </dev/null 2>&1)
-if printf '%s' "$out" | grep -q "KUBECONFIG=$fake/kube/config ARGS=--readonly"; then
+if printf '%s' "$out" | grep -q "KUBECONFIG=$fake/kube/config ARGS=--readonly --command ns"; then
   pass "picker skips the menu when only one kubeconfig exists"
 else
   fail "single kubeconfig did not launch directly: $out"
+fi
+
+# 6. Cluster without namespace-list permission (Rancher): namespaces come from
+#    the Rancher API and k9s opens on the chosen namespace's pods.
+ns_json='{"data":[{"name":"wl-prod","id":"wl-prod"},{"name":"management-prod","id":"management-prod"}]}'
+out=$(printf '2\n' | FAKE_CANI=no FAKE_SERVER=https://r.example/k8s/clusters/c-abc FAKE_NS_JSON="$ns_json" \
+  PATH="$fake/bin:$PATH" HERDR_K8S_KUBE_DIR="$fake/kube" /bin/sh "$repo/k9s.sh" 2>&1)
+if printf '%s' "$out" | grep -q '1) management-prod' &&
+   grep -q 'https://r.example/v3/cluster/c-abc/namespaces' "$FAKE_CURL_LOG" &&
+   ! grep -q fake-token "$FAKE_CURL_LOG" &&
+   printf '%s' "$out" | grep -q "ARGS=--readonly -n wl-prod --command pod"; then
+  pass "no ns permission: Rancher namespaces listed, k9s opens read-only on the chosen one"
+else
+  fail "Rancher namespace picker: $out / curl: $(cat "$FAKE_CURL_LOG" 2>/dev/null)"
+fi
+
+out=$(printf 'my-ns\n' | FAKE_CANI=no FAKE_SERVER=https://r.example/k8s/clusters/c-abc \
+  PATH="$fake/bin:$PATH" HERDR_K8S_KUBE_DIR="$fake/kube" /bin/sh "$repo/k9s.sh" 2>&1)
+if printf '%s' "$out" | grep -q "ARGS=--readonly -n my-ns --command pod"; then
+  pass "no ns permission and no namespace list: typed namespace is used"
+else
+  fail "typed namespace fallback: $out"
 fi
 rm -rf "$fake"
 

@@ -51,7 +51,8 @@ Building a custom TUI was considered and rejected: k9s already covers every reso
 - **Action entrypoint**: one `[[actions]]` entry, id `open`, which runs `$HERDR_BIN_PATH plugin pane open --plugin leo.k8s --entrypoint k9s`. Needed because keybindings can only target plugin actions, not panes directly.
 - **Launcher contract**: if `k9s` is not on `PATH`, print an install hint (`brew install k9s`) and wait for a keypress before exiting so the message is readable. Otherwise show the cluster picker, then `exec k9s --readonly --command ns`. `--readonly` is hard-coded and not configurable.
 - **Cluster picker**: candidates are `~/.kube/config` (first) plus every `~/.kube/*.yaml`, each shown with its `current-context`. Pick by number, `q` quits; an out-of-range answer re-prompts. With only one candidate the menu is skipped. `HERDR_K8S_KUBE_DIR` overrides the directory (used by the smoke test).
-- **Context handling**: the chosen file is passed to k9s only via `KUBECONFIG` for that process; no `--context` / `--namespace` flags. The plugin never invokes `kubectl config use-context` or writes kubeconfig.
+- **Context handling**: the chosen file is passed to k9s only via `KUBECONFIG` for that process; no `--context` flag. The plugin never invokes `kubectl config use-context` or writes kubeconfig.
+- **Namespace picker (no cluster-wide namespace list)**: if `kubectl auth can-i list namespaces` answers `no`, k9s would show an empty namespace view. The launcher then lists namespaces from the Rancher API (`<rancher>/v3/cluster/<id>/namespaces`, derived from the kubeconfig's `/k8s/clusters/<id>` server URL and its token, CA from the kubeconfig; token passed to `curl` on stdin) and runs `k9s --readonly -n <ns> --command pod`. Without a Rancher URL, `curl`/`jq`, or on API failure, it asks for the namespace name instead.
 - **Keybinding**: `[[keys.command]]` in the user's Herdr `config.toml`, `key = "prefix+shift+k"`, `type = "plugin_action"`, `command = "leo.k8s.open"`; applied with `herdr server reload-config`. Verified to have no conflict with Herdr defaults.
 - **Registration**: development and personal use via `herdr plugin link <repo path>`; no GitHub install flow.
 - **Workflow**: simplified — this README is the spec; no PRD or issue files, given the plugin is a manifest plus one script.
@@ -124,7 +125,17 @@ KUBECONFIG=~/.kube/rancher-<name>.yaml kubectl config set-cluster <name> \
   --certificate-authority="$RANCHER_CA" --embed-certs=true
 ```
 
-It then appears in the picker. Re-run after the Rancher token expires. If your user cannot list namespaces cluster-wide, k9s falls back to the context list; type `:pod <namespace>` to go straight to a namespace.
+It then appears in the picker. Re-run after the Rancher token expires. If the account cannot list namespaces cluster-wide, a second menu lists the namespaces Rancher grants it, and k9s opens on that namespace's pods.
+
+### Herdr Desktop
+
+Herdr Desktop (`Herdr.app`) does not load Herdr plugins; bind the launcher directly in `~/.config/herdr-app/keys.json` under `global`:
+
+```json
+"cmd-shift-k": {"command": "terminal.open", "args": {"argv": ["sh", "/Users/leo/Code/side/herdr-k8s/k9s.sh"], "name": "k9s"}}
+```
+
+It opens a new tab with the same pickers; after quitting k9s the tab keeps a shell (close it with `cmd-w`).
 
 ## Out of Scope
 
