@@ -68,11 +68,43 @@ Building a custom TUI was considered and rejected: k9s already covers every reso
 - **Manual check**: pressing `prefix+shift+k` inside a Herdr session opens the overlay on the namespace list, and quitting restores the previous pane. Cannot be automated from outside a Herdr session.
 - **Prior art**: none in this repo; layout follows `ogulcancelik/herdr-plugin-examples`.
 
+## Read-only verification
+
+Verified 2026-11-05 with **k9s v0.51.0** (commit `558caafe`) against a disposable kind cluster (`kind-herdr-k8s-t04`, Kubernetes v1.37.0) through an isolated kubeconfig in `/tmp`; the production context was never used. Namespace `ro-test` was seeded with Deployment `web` (`nginx:alpine`, 1 replica) and Opaque Secret `demo` (`password=s3cr3t-value`).
+
+k9s ran inside the isolated `k8stest` Herdr session in two ways: the plugin launcher (`sh k9s.sh`, which runs `exec k9s --readonly --command ns`) in a pane, and the registered plugin pane (`herdr plugin pane open --plugin leo.k8s --entrypoint k9s --env KUBECONFIG=…`). Keys were sent with `herdr pane send-keys` and the screen was captured with `herdr pane read --source visible`. In both, the header showed `Context: kind-herdr-k8s-t04 [R]`. As a control, the same cluster was opened with plain `k9s` (no `--readonly`), and its header showed `[RW]`.
+
+| View | Key | Attempt | With `--readonly` (`[R]`) | Control without `--readonly` (`[RW]`) |
+|---|---|---|---|---|
+| Deployment `web` | `ctrl+d` | Delete | Refused: no dialog, no message, nothing changes; `Delete` is missing from the `?` help | `Delete deployments ro-test/web?` dialog (cancelled) |
+| Deployment `web` | `e` | Edit | Refused: nothing happens; not in help | `<e> Edit` in the menu (not invoked) |
+| Deployment `web` | `s` | Scale | Refused: nothing happens; not in help | `Scale deployment ro-test/web?` dialog, `Replicas: 1` (cancelled) |
+| Deployment `web` | `r` | Restart | Refused: nothing happens; not in help | `<r>` in the menu (not invoked) |
+| Pod `web-…` | `s` | Shell | Refused: nothing happens; not in help | `<s> Shell` in help (not invoked) |
+| Pod `web-…` | `a` | Attach | Refused: nothing happens; not in help | `<a> Attach` in help (not invoked) |
+| Pod `web-…` | `ctrl+k` | Kill | Refused: nothing happens; not in help | `<ctrl-k> Kill` in help (not invoked) |
+| Pod `web-…` | `ctrl+d` / `e` | Delete / Edit | Refused: nothing happens; not in help | `<ctrl-d> Delete`, `<e> Edit` in help (not invoked) |
+| Namespace `ro-test` | `ctrl+d` | Delete | Refused: nothing happens | not tried |
+| Secret `demo` | `ctrl+d` / `e` | Delete / Edit | Refused: nothing happens | not tried |
+| Secret `demo` | `x` | Decode | **Allowed**: `Secret Decoder(ro-test/demo)` shows `password: s3cr3t-value` in plain text | not tried |
+| Secret `demo` | `y` | YAML | **Allowed**: shows base64 `password: czNjcjN0LXZhbHVl` | not tried |
+| Pod `web-…` | `shift+f` | Port-forward | **Allowed**: the PortForward dialog opens; `nginx::80` → `localhost:18080` reported `PortForward activated 18080`, and `curl http://localhost:18080/` returned HTTP 200 | not tried |
+| Port-forwards (`f`) | `ctrl+d` | Stop port-forward | Allowed (local only): `Delete portforwards …?` dialog, then `Successfully deleted 1 PortForward!`. This also shows that `ctrl+d` reaches k9s through `send-keys` | not tried |
+| Port-forwards (`f`) | `b` | Benchmark | Listed as `<b> Benchmark Run/Stop` (not run) | not tried |
+
+Cluster state was compared with `kubectl -n ro-test get deploy,pod,secret` before and after the read-only sessions, using UID, `resourceVersion` and `generation`. They were **identical**: replicas were still 1, the Secret value was unchanged and the namespace was still `Active`.
+
+**What read-only does not protect against** (k9s v0.51.0):
+
+- **Secret decoding**: `x` shows Secret values in plain text, and the YAML view shows them base64-encoded. `--readonly` only blocks writes. Secret reads can only be stopped by RBAC on the kubeconfig credentials, not by k9s or this plugin.
+- **Port-forward**: `shift+f` opens a live local tunnel into a Pod, and the benchmark (`b`) can send HTTP load through it. No cluster object is modified, but workloads can still be reached.
+- **Scope**: `--readonly` is enforced by the k9s client only. The same credentials can still write through `kubectl` or any other tool.
+
 ## Out of Scope
 
 - A custom TUI (TypeScript/Ink, Go/Bubble Tea, etc.).
 - Showing or copying equivalent `kubectl` commands.
-- Blocking Secret decoding (k9s can decode Secrets; whether `--readonly` blocks it is to be verified and documented, not enforced by this plugin).
+- Blocking Secret decoding. Verified that k9s `--readonly` (v0.51.0) does **not** block it: `x` shows Secret values in plain text. This plugin does not enforce it either; see [Read-only verification](#read-only-verification).
 - Opening `logs -f` in a separate Herdr split pane.
 - Per-plugin k9s config/skins, context pinning, or prod-highlighting beyond what k9s itself shows.
 - Windows support, GitHub marketplace publishing, `plugin install` build steps.
@@ -83,3 +115,4 @@ Building a custom TUI was considered and rejected: k9s already covers every reso
 - Current default context on this machine is GKE production (`gke_svc-infa-prod_asia-east1_gke-tw-cluster-wl`); the read-only guarantee matters precisely because of this.
 - Popup placement was rejected because it is a singleton, not a real pane; tab/split were rejected in favour of a transient full-size view.
 - k9s is installed on this machine via `brew install k9s` as part of setup.
+- Read-only mode blocks delete, edit, scale, restart, kill, shell and attach, but it does not stop Secret decoding or port-forwarding (see [Read-only verification](#read-only-verification)). RBAC on the kubeconfig credentials is the only real guard against reading production Secrets.
