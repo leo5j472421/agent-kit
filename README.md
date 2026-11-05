@@ -68,6 +68,20 @@ Building a custom TUI was considered and rejected: k9s already covers every reso
 - **Manual check**: pressing `prefix+shift+k` inside a Herdr session opens the overlay on the namespace list, and quitting restores the previous pane. Cannot be automated from outside a Herdr session.
 - **Prior art**: none in this repo; layout follows `ogulcancelik/herdr-plugin-examples`.
 
+## Keybinding
+
+Add to `~/.config/herdr/config.toml`, then run `herdr server reload-config`:
+
+```toml
+[[keys.command]]
+key = "prefix+shift+k"
+type = "plugin_action"
+command = "leo.k8s.open"
+description = "Open read-only k9s overlay"
+```
+
+Press `prefix+shift+k` to open the k9s overlay; quit k9s to return to the previous pane.
+
 ## Out of Scope
 
 - A custom TUI (TypeScript/Ink, Go/Bubble Tea, etc.).
