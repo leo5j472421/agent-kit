@@ -49,8 +49,9 @@ Building a custom TUI was considered and rejected: k9s already covers every reso
 - **Manifest identity**: id `leo.k8s`, name `K8s (k9s)`, platforms `macos` and `linux`. `min_herdr_version` set to the oldest version supporting plugin panes and actions (≤ installed 0.9.5).
 - **Pane entrypoint**: one `[[panes]]` entry, id `k9s`, `placement = "overlay"`, command runs the launcher script.
 - **Action entrypoint**: one `[[actions]]` entry, id `open`, which runs `$HERDR_BIN_PATH plugin pane open --plugin leo.k8s --entrypoint k9s`. Needed because keybindings can only target plugin actions, not panes directly.
-- **Launcher contract**: if `k9s` is not on `PATH`, print an install hint (`brew install k9s`) and wait for a keypress before exiting so the message is readable; otherwise `exec k9s --readonly --command ns`. `--readonly` is hard-coded and not configurable.
-- **Context handling**: no `--context` / `--namespace` flags are passed; k9s uses the current kubeconfig context. The plugin never invokes `kubectl config use-context` or writes kubeconfig.
+- **Launcher contract**: if `k9s` is not on `PATH`, print an install hint (`brew install k9s`) and wait for a keypress before exiting so the message is readable. Otherwise show the cluster picker, then `exec k9s --readonly --command ns`. `--readonly` is hard-coded and not configurable.
+- **Cluster picker**: candidates are `~/.kube/config` (first) plus every `~/.kube/*.yaml`, each shown with its `current-context`. Pick by number, `q` quits; an out-of-range answer re-prompts. With only one candidate the menu is skipped. `HERDR_K8S_KUBE_DIR` overrides the directory (used by the smoke test).
+- **Context handling**: the chosen file is passed to k9s only via `KUBECONFIG` for that process; no `--context` / `--namespace` flags. The plugin never invokes `kubectl config use-context` or writes kubeconfig.
 - **Keybinding**: `[[keys.command]]` in the user's Herdr `config.toml`, `key = "prefix+shift+k"`, `type = "plugin_action"`, `command = "leo.k8s.open"`; applied with `herdr server reload-config`. Verified to have no conflict with Herdr defaults.
 - **Registration**: development and personal use via `herdr plugin link <repo path>`; no GitHub install flow.
 - **Workflow**: simplified — this README is the spec; no PRD or issue files, given the plugin is a manifest plus one script.
@@ -112,7 +113,18 @@ command = "leo.k8s.open"
 description = "Open read-only k9s overlay"
 ```
 
-Press `prefix+shift+k` to open the k9s overlay; quit k9s to return to the previous pane. (The binding is configured and `reload-config` succeeds; a manual keypress check in the TUI is still pending.)
+Press `prefix+shift+k`, pick a cluster by number, and k9s opens read-only on that kubeconfig; quit k9s to return to the previous pane. (The binding is configured and `reload-config` succeeds; a manual keypress check in the TUI is still pending.)
+
+### Adding a Rancher (RKE) cluster
+
+```sh
+rancher clusters ls
+rancher clusters kf <ID> > ~/.kube/rancher-<name>.yaml
+KUBECONFIG=~/.kube/rancher-<name>.yaml kubectl config set-cluster <name> \
+  --certificate-authority="$RANCHER_CA" --embed-certs=true
+```
+
+It then appears in the picker. Re-run after the Rancher token expires. If your user cannot list namespaces cluster-wide, k9s falls back to the context list; type `:pod <namespace>` to go straight to a namespace.
 
 ## Out of Scope
 
