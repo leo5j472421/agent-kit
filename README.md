@@ -100,6 +100,20 @@ Cluster state was compared with `kubectl -n ro-test get deploy,pod,secret` befor
 - **Port-forward**: `shift+f` opens a live local tunnel into a Pod, and the benchmark (`b`) can send HTTP load through it. No cluster object is modified, but workloads can still be reached.
 - **Scope**: `--readonly` is enforced by the k9s client only. The same credentials can still write through `kubectl` or any other tool.
 
+## Keybinding
+
+Add to `~/.config/herdr/config.toml`, then run `herdr server reload-config`:
+
+```toml
+[[keys.command]]
+key = "prefix+shift+k"
+type = "plugin_action"
+command = "leo.k8s.open"
+description = "Open read-only k9s overlay"
+```
+
+Press `prefix+shift+k` to open the k9s overlay; quit k9s to return to the previous pane.
+
 ## Out of Scope
 
 - A custom TUI (TypeScript/Ink, Go/Bubble Tea, etc.).
