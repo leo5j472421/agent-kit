@@ -47,4 +47,13 @@ else
   fail "k9s version"
 fi
 
+# 4. Without k9s on PATH the launcher prints the install hint and waits for a
+#    key (supplied on stdin here) before exiting.
+hint=$(printf 'x' | PATH=/usr/bin:/bin "$repo/k9s.sh" 2>&1)
+if printf '%s' "$hint" | grep -q 'brew install k9s'; then
+  pass "launcher without k9s prints brew install hint"
+else
+  fail "launcher without k9s prints no brew install hint: $hint"
+fi
+
 exit "$failed"

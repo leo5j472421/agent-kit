@@ -4,8 +4,8 @@
 
 **Blocked by:** 01: Open read-only k9s overlay via CLI
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] With k9s removed from `PATH`, the launcher prints the `brew install k9s` hint
-- [ ] The overlay stays open until a key is pressed
-- [ ] The smoke script covers the missing-k9s case without needing a Herdr session
+- [x] With k9s removed from `PATH`, the launcher prints the `brew install k9s` hint
+- [x] The overlay stays open until a key is pressed
+- [x] The smoke script covers the missing-k9s case without needing a Herdr session
