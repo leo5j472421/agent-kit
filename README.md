@@ -1,6 +1,6 @@
 # herdr-k8s
 
-A thin Herdr plugin that opens [k9s](https://k9scli.io) in read-only mode inside a Herdr overlay pane, so Kubernetes clusters can be browsed without leaving Herdr and without any risk of mutating them.
+A thin Herdr plugin that opens [k9s](https://k9scli.io) in read-only mode inside a Herdr overlay pane, so Kubernetes clusters can be browsed without leaving Herdr and without k9s being able to modify cluster objects.
 
 Status: `ready-for-agent`
 
@@ -14,7 +14,7 @@ I work inside Herdr all day and frequently need to inspect Kubernetes clusters â
 
 A Herdr plugin, `leo.k8s` ("K8s (k9s)"), that opens k9s as a full-size overlay over the current pane with one keybinding (`prefix+shift+k`). k9s is always launched with `--readonly` and starts on the namespace list (`--command ns`), so the flow is: press the key, pick a namespace, browse resources, press Esc/quit to return to exactly where I was. The plugin never writes kubeconfig; it uses whatever context is current, and context switching happens inside k9s (`:ctx`) for that session only. If k9s is not installed, the overlay prints an install hint and exits instead of failing silently.
 
-Building a custom TUI was considered and rejected: k9s already covers every resource type, CRDs, YAML/describe/logs/events views and filtering, and its read-only mode covers the safety requirement. The only features lost are "show the equivalent kubectl command", "never decode Secrets" and "open `logs -f` in a Herdr split", which were judged not worth days of work.
+Building a custom TUI was considered and rejected: k9s already covers every resource type, CRDs, YAML/describe/logs/events views and filtering, and its read-only mode covers the safety requirement. The only features lost are "show the equivalent kubectl command", "never decode Secrets", "block port-forwards" and "open `logs -f` in a Herdr split", which were judged not worth days of work.
 
 ## User Stories
 
@@ -41,7 +41,7 @@ Building a custom TUI was considered and rejected: k9s already covers every reso
 21. As the plugin author, I want a smoke test script, so that I can verify the plugin links and its action is registered after any change.
 22. As the plugin author, I want the smoke test to prove read-only mode rejects a mutation, so that the safety claim is backed by evidence.
 23. As the plugin author, I want the plugin linked from its working directory, so that edits take effect without reinstalling.
-24. As a reader of this README, I want known limitations (Secret decoding) documented, so that I don't assume protections that don't exist.
+24. As a reader of this README, I want known limitations (Secret decoding, port-forwarding) documented, so that I don't assume protections that don't exist.
 
 ## Implementation Decisions
 
@@ -112,13 +112,14 @@ command = "leo.k8s.open"
 description = "Open read-only k9s overlay"
 ```
 
-Press `prefix+shift+k` to open the k9s overlay; quit k9s to return to the previous pane.
+Press `prefix+shift+k` to open the k9s overlay; quit k9s to return to the previous pane. (The binding is configured and `reload-config` succeeds; a manual keypress check in the TUI is still pending.)
 
 ## Out of Scope
 
 - A custom TUI (TypeScript/Ink, Go/Bubble Tea, etc.).
 - Showing or copying equivalent `kubectl` commands.
 - Blocking Secret decoding. Verified that k9s `--readonly` (v0.51.0) does **not** block it: `x` shows Secret values in plain text. This plugin does not enforce it either; see [Read-only verification](#read-only-verification).
+- Blocking port-forwarding. Verified that k9s `--readonly` (v0.51.0) allows `shift+f` port-forwards into Pods (HTTP reached the Pod); this plugin does not block it either; see [Read-only verification](#read-only-verification).
 - Opening `logs -f` in a separate Herdr split pane.
 - Per-plugin k9s config/skins, context pinning, or prod-highlighting beyond what k9s itself shows.
 - Windows support, GitHub marketplace publishing, `plugin install` build steps.

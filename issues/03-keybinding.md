@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Open read-only k9s overlay via CLI
 
-**Status:** done
+**Status:** needs-manual-verification (keypress check pending)
 
 - [x] The user's Herdr config has a `plugin_action` binding for `prefix+shift+k` targeting `leo.k8s.open`
 - [x] `herdr server reload-config` succeeds

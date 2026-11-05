@@ -48,8 +48,11 @@ else
 fi
 
 # 4. Without k9s on PATH the launcher prints the install hint and waits for a
-#    key (supplied on stdin here) before exiting.
-hint=$(printf 'x' | PATH=/usr/bin:/bin "$repo/k9s.sh" 2>&1)
+#    key (supplied on stdin here) before exiting. PATH holds only the tools the
+#    launcher needs, so a k9s in /usr/bin (e.g. Linux packages) is not found.
+nok9s=$(mktemp -d) && ln -s "$(command -v dd)" "$(command -v stty)" "$nok9s/"
+hint=$(printf 'x' | PATH="$nok9s" /bin/sh "$repo/k9s.sh" 2>&1)
+rm -rf "$nok9s"
 if printf '%s' "$hint" | grep -q 'brew install k9s'; then
   pass "launcher without k9s prints brew install hint"
 else
