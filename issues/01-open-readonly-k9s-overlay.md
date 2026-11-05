@@ -4,12 +4,13 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `k9s version` runs on this machine (installed via Homebrew)
-- [ ] `herdr plugin link` on the repo succeeds and `herdr plugin list` shows `leo.k8s`
-- [ ] `herdr plugin action list --plugin leo.k8s` lists `open`
-- [ ] Invoking `leo.k8s.open` inside a Herdr session opens an overlay showing the k9s namespace list
-- [ ] k9s is always started with `--readonly`; the flag is not configurable
-- [ ] The plugin never passes `--context` or writes kubeconfig
-- [ ] The smoke script runs the link, action-list and k9s-version checks and exits non-zero on any failure
+- [x] `k9s version` runs on this machine (installed via Homebrew)
+- [x] `herdr plugin link` on the repo succeeds and `herdr plugin list` shows `leo.k8s`
+- [x] `herdr plugin action list --plugin leo.k8s` lists `open`
+- [x] Invoking `leo.k8s.open` inside a Herdr session opens an overlay showing the k9s namespace list
+  (verified in the isolated `k8stest` session: `plugin action invoke leo.k8s.open` opened a zoomed overlay pane running `k9s --readonly --command ns`, and Ctrl-C closed it and restored focus/zoom to the previous pane. Against the GKE prod context k9s showed its context list because the gcloud credentials had expired, so the namespace list was checked with the same pane opened against a throwaway kind cluster.)
+- [x] k9s is always started with `--readonly`; the flag is not configurable
+- [x] The plugin never passes `--context` or writes kubeconfig (`~/.kube/config` mtime didn't change during the test)
+- [x] The smoke script runs the link, action-list and k9s-version checks and exits non-zero on any failure
