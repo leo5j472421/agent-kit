@@ -114,7 +114,7 @@ command = "leo.k8s.open"
 description = "Open read-only k9s overlay"
 ```
 
-Press `prefix+shift+k`, pick a cluster by number, and k9s opens read-only on that kubeconfig; quit k9s to return to the previous pane. (The binding is configured and `reload-config` succeeds; a manual keypress check in the TUI is still pending.)
+Press `prefix+shift+k`, pick a cluster by number, and k9s opens read-only on that kubeconfig; quit k9s to return to the previous pane.
 
 ### Adding a Rancher (RKE) cluster
 
