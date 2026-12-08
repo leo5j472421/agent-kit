@@ -1,0 +1,18 @@
+id = "leo.k8s"
+name = "K8s (k9s)"
+version = "0.1.0"
+min_herdr_version = "0.7.0"
+description = "Browse Kubernetes read-only with k9s in an overlay pane"
+platforms = ["linux", "macos"]
+
+[[panes]]
+id = "k9s"
+title = "k9s (read-only)"
+placement = "overlay"
+command = ["sh", "k9s.sh"]
+
+[[actions]]
+id = "open"
+title = "Open k9s (read-only)"
+contexts = ["workspace"]
+command = ["sh", "-c", "exec \"$HERDR_BIN_PATH\" plugin pane open --plugin leo.k8s --entrypoint k9s"]
