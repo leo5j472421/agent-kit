@@ -1,0 +1,11 @@
+{
+	"mcpServers": {
+		"remotes-ai": {
+			"type": "http",
+			"url": "http://ai-api.remotes.local/mcp",
+			"headers": {
+				"Authorization": "!printf 'Bearer %s' \"${REMOTES_AI_API_KEY:-$(security find-generic-password -s remotes-ai-api-key -w 2>/dev/null)}\""
+			}
+		}
+	}
+}

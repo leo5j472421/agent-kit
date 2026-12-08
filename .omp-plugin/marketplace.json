@@ -1,0 +1,15 @@
+{
+	"name": "agent-kit",
+	"owner": { "name": "leo5j472421" },
+	"metadata": {
+		"description": "Team omp setup: company MCP and workflow extensions"
+	},
+	"plugins": [
+		{
+			"name": "team-kit",
+			"description": "remotes-ai MCP plus next-steps, usage-status, matt-flow and jev-skill-hint extensions",
+			"category": "productivity",
+			"source": "./omp/team-kit"
+		}
+	]
+}

@@ -1,0 +1,30 @@
+{
+	"name": "team-kit",
+	"version": "0.1.0",
+	"private": true,
+	"description": "Team omp setup: remotes-ai MCP and workflow extensions",
+	"omp": {
+		"features": {
+			"next-steps": {
+				"description": "Suggest up to three next prompts after each run",
+				"default": true,
+				"extensions": ["./extensions/next-steps/index.ts"]
+			},
+			"usage-status": {
+				"description": "Show remaining Claude/Codex subscription quota below the status line",
+				"default": true,
+				"extensions": ["./extensions/usage-status/index.ts"]
+			},
+			"matt-flow": {
+				"description": "/flow workflow and PR body gate; needs the mattpocock-skills plugin",
+				"default": false,
+				"extensions": ["./extensions/matt-flow/index.ts"]
+			},
+			"jev-skill-hint": {
+				"description": "Hint relevant skills before each prompt; needs a TypeSafe API key",
+				"default": false,
+				"extensions": ["./extensions/jev-skill-hint/index.ts"]
+			}
+		}
+	}
+}
